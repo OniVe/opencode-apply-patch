@@ -48,6 +48,23 @@ One-time repository setup (GitHub + npm):
   GitHub Actions, repository `OniVe/opencode-apply-patch`, workflow
   `release.yml`, environment `release`.
 
+### First release bootstrap
+
+npm trusted publishing cannot create a package that does not exist yet: the OIDC
+exchange answers `404 OIDC token exchange error - package not found`, and a
+Trusted Publisher can only be configured once the package exists on npm. Bootstrap
+the first version once, then let CI publish every following release:
+
+- **Via CI (granular token):** create a Granular Access Token on npmjs.com
+  (Read and write, **Bypass 2FA**), store it as the repository secret
+  `NPM_TOKEN`, and run the Release workflow. The workflow passes `NPM_TOKEN`
+  to `semantic-release` when the secret exists (`@semantic-release/npm` picks
+  it up automatically). After the first publish succeeds, add the Trusted
+  Publisher (`npm trust github opencode-apply-patch --file release.yml --repo OniVe/opencode-apply-patch --env release --allow-publish -y`)
+  and delete the `NPM_TOKEN` secret; later releases use OIDC only.
+- **Local bootstrap:** `npm login && npm publish --access public`, then configure
+  the Trusted Publisher with `npm trust github ...` and run the Release workflow.
+
 Do not edit `package.json`'s `version` or tags by hand — `semantic-release`
 owns them. Release notes are the source of truth and live on GitHub Releases.
 

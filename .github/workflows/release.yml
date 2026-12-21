@@ -47,3 +47,9 @@ jobs:
           # A PAT, not GITHUB_TOKEN: semantic-release pushes release metadata to
           # refs/notes/*, which the Actions app token is not allowed to write.
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # Optional bootstrap only: npm trusted publishing cannot create a
+          # brand-new package (the OIDC exchange returns "package not found").
+          # Set NPM_TOKEN to a granular token (read/write, bypass 2FA) for the
+          # very first publish, then configure the Trusted Publisher on npm and
+          # delete the NPM_TOKEN secret.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
