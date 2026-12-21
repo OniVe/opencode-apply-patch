@@ -26,13 +26,11 @@ OpenCode 2.6.x ships a built-in `patch` tool, but it is only exposed to models w
 
 ## Install
 
-From npm (once published):
-
 ```sh
-opencode plugin add opencode-apply-patch
+npm install opencode-apply-patch
 ```
 
-or add it to `opencode.jsonc`:
+Then add it to `opencode.jsonc` (OpenCode also installs package plugins named in `plugins` automatically):
 
 ```jsonc
 {
