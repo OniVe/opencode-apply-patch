@@ -71,6 +71,7 @@ async function rejects(promise: Promise<unknown>, needle: string) {
     message = String(error?.message ?? error)
   }
   expect(message).toContain(needle)
+  return message
 }
 
 describe("registration", () => {
@@ -351,6 +352,74 @@ describe("errors and permissions", () => {
       "User rejected permission",
     )
     expect(await env.read("p.txt")).toBe("old\n")
+  })
+
+  test("failed hunks include the closest lines in the file", async () => {
+    const env = await makeEnv()
+    await env.write("hint.txt", "alpha\nbeta\ngamma\ndelta\n")
+    const message = await rejects(
+      env.run(`*** Begin Patch
+*** Update File: hint.txt
+@@
+ alpha
+-beta;
++GAMMA
+ delta
+*** End Patch`),
+      "Failed to find expected lines",
+    )
+    expect(message).toContain("The closest lines in the file:")
+    expect(message).toContain("1: alpha")
+    expect(message).toContain("2: beta")
+    expect(message).toContain("3: gamma")
+    expect(await env.read("hint.txt")).toBe("alpha\nbeta\ngamma\ndelta\n")
+  })
+
+  test("a single mismatching line falls back to the most similar file line", async () => {
+    const env = await makeEnv()
+    await env.write("fuzzy.txt", "const total = alpha + beta\nconst answer = 42\nexport { answer }\n")
+    const message = await rejects(
+      env.run(`*** Begin Patch
+*** Update File: fuzzy.txt
+@@
+-const answer = 43
++const answer = 44
+*** End Patch`),
+      "Failed to find expected lines",
+    )
+    expect(message).toContain("The closest lines in the file:")
+    expect(message).toContain("2: const answer = 42")
+  })
+
+  test("a missing @@ context line includes the closest lines", async () => {
+    const env = await makeEnv()
+    await env.write("ctx.txt", "function add(a, b) {\n  return a + b\n}\n")
+    const message = await rejects(
+      env.run(`*** Begin Patch
+*** Update File: ctx.txt
+@@ function add(a,b) {
+-  return a + b
++  return b + a
+*** End Patch`),
+      "Failed to find context",
+    )
+    expect(message).toContain("The closest lines in the file:")
+    expect(message).toContain("1: function add(a, b) {")
+  })
+
+  test("no hint is added when nothing in the file resembles the hunk", async () => {
+    const env = await makeEnv()
+    await env.write("unrelated.txt", "alpha beta\ngamma delta\n")
+    const message = await rejects(
+      env.run(`*** Begin Patch
+*** Update File: unrelated.txt
+@@
+-zzzz qqqq xxxx yyyy
++new
+*** End Patch`),
+      "Failed to find expected lines",
+    )
+    expect(message).not.toContain("The closest lines in the file:")
   })
 
   test("works with raw freeform string input and without permission/session services", async () => {

@@ -365,6 +365,128 @@ function seekSequence(lines: string[], pattern: string[], start: number, fromEnd
   return -1
 }
 
+function squashLine(line: string): string {
+  return normalizeForMatch(line).replace(/\s+/g, " ").trim()
+}
+
+function hasMeaningfulText(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text)
+}
+
+function truncateForHint(line: string, max = 200): string {
+  return line.length > max ? `${line.slice(0, max)}…` : line
+}
+
+function formatClosestWindow(lines: string[], first: number, last: number): string {
+  const maxLines = 12
+  const start = Math.max(0, first)
+  const end = Math.min(lines.length, Math.max(last + 1, start + 1), start + maxLines)
+  const out = ["The closest lines in the file:"]
+  for (let i = start; i < end; i++) out.push(`${i + 1}: ${truncateForHint(lines[i])}`)
+  return out.join("\n")
+}
+
+function lineBigrams(text: string): Set<string> {
+  const grams = new Set<string>()
+  if (text.length === 1) grams.add(text)
+  for (let i = 0; i < text.length - 1; i++) grams.add(text.slice(i, i + 2))
+  return grams
+}
+
+function diceSimilarity(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0
+  let shared = 0
+  for (const gram of a) if (b.has(gram)) shared++
+  return (2 * shared) / (a.size + b.size)
+}
+
+/**
+ * Best-effort "closest lines" hint for a failed hunk: aligns the expected
+ * lines against the file (at least half of the meaningful lines must share a
+ * normalized form at one offset), or falls back to the most similar single
+ * line by character-bigram Dice similarity.
+ */
+function closestLinesHint(lines: string[], pattern: string[], fromIndex: number): string | undefined {
+  if (lines.length === 0 || pattern.length === 0) return undefined
+  const squashedFile = lines.map(squashLine)
+  const squashedPattern = pattern.map(squashLine)
+
+  const alignHint = (minFileIndex: number): string | undefined => {
+    const positions = new Map<string, number[]>()
+    for (let i = minFileIndex; i < squashedFile.length; i++) {
+      const text = squashedFile[i]
+      if (!hasMeaningfulText(text)) continue
+      const list = positions.get(text)
+      if (list) list.push(i)
+      else positions.set(text, [i])
+    }
+
+    let meaningful = 0
+    const offsets = new Map<number, number>()
+    for (let j = 0; j < squashedPattern.length; j++) {
+      const text = squashedPattern[j]
+      if (!hasMeaningfulText(text)) continue
+      meaningful++
+      for (const i of positions.get(text) ?? []) offsets.set(i - j, (offsets.get(i - j) ?? 0) + 1)
+    }
+
+    let bestOffset = 0
+    let bestCount = 0
+    for (const [offset, count] of offsets) {
+      if (count > bestCount) {
+        bestCount = count
+        bestOffset = offset
+      }
+    }
+    if (bestCount === 0 || bestCount * 2 < meaningful) return undefined
+
+    const matched: number[] = []
+    for (let j = 0; j < squashedPattern.length; j++) {
+      const fileIndex = bestOffset + j
+      if (fileIndex < minFileIndex || fileIndex >= squashedFile.length) continue
+      const text = squashedPattern[j]
+      if (!hasMeaningfulText(text)) continue
+      if (squashedFile[fileIndex] === text) matched.push(fileIndex)
+    }
+    if (matched.length === 0) return undefined
+    return formatClosestWindow(lines, Math.max(0, matched[0] - 1), matched[matched.length - 1])
+  }
+
+  const nearCursor = alignHint(Math.max(0, fromIndex))
+  if (nearCursor) return nearCursor
+  if (fromIndex > 0) {
+    const anywhere = alignHint(0)
+    if (anywhere) return anywhere
+  }
+
+  // Fuzzy fallback for a hunk whose lines share no exact normalized line with the file.
+  const fileGrams = squashedFile.map((text) => (hasMeaningfulText(text) ? lineBigrams(text) : undefined))
+  let bestFile = -1
+  let bestScore = 0
+  for (const text of squashedPattern) {
+    if (!hasMeaningfulText(text)) continue
+    const patternGrams = lineBigrams(text)
+    for (let i = 0; i < squashedFile.length; i++) {
+      const grams = fileGrams[i]
+      if (!grams) continue
+      const score = diceSimilarity(patternGrams, grams)
+      if (score > bestScore) {
+        bestScore = score
+        bestFile = i
+      }
+    }
+  }
+  if (bestFile >= 0 && bestScore >= 0.5) {
+    return formatClosestWindow(lines, Math.max(0, bestFile - 2), bestFile + 2)
+  }
+  return undefined
+}
+
+function withClosestHint(base: string, lines: string[], pattern: string[], fromIndex: number): string {
+  const hint = closestLinesHint(lines, pattern, fromIndex)
+  return hint ? `${base}\n\n${hint}` : base
+}
+
 function computeReplacements(lines: string[], filePath: string, chunks: Chunk[]): Array<[number, number, string[]]> {
   const replacements: Array<[number, number, string[]]> = []
   let index = 0
@@ -373,7 +495,14 @@ function computeReplacements(lines: string[], filePath: string, chunks: Chunk[])
     if (chunk.changeContext) {
       const found = seekSequence(lines, [chunk.changeContext], index, false)
       if (found === -1) {
-        throw new Error(`Failed to find context '${chunk.changeContext}' in ${filePath}`)
+        throw new Error(
+          withClosestHint(
+            `Failed to find context '${chunk.changeContext}' in ${filePath}`,
+            lines,
+            [chunk.changeContext],
+            index,
+          ),
+        )
       }
       index = found + 1
     }
@@ -400,7 +529,14 @@ function computeReplacements(lines: string[], filePath: string, chunks: Chunk[])
     }
 
     if (found === -1) {
-      throw new Error(`Failed to find expected lines in ${filePath}:\n${chunk.oldLines.join("\n")}`)
+      throw new Error(
+        withClosestHint(
+          `Failed to find expected lines in ${filePath}:\n${chunk.oldLines.join("\n")}`,
+          lines,
+          chunk.oldLines,
+          index,
+        ),
+      )
     }
 
     replacements.push([found, oldLines.length, newLines])
