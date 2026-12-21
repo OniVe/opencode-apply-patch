@@ -1,0 +1,7 @@
+# 1.0.0 (2026-12-21)
+
+
+### Features
+
+* add opencode-apply-patch plugin ([b0c0d58](https://github.com/OniVe/opencode-apply-patch/commit/b0c0d580e980e439728e06ad21fd3c517c8c888f))
+* show closest file lines when a patch hunk fails to match ([4c555d5](https://github.com/OniVe/opencode-apply-patch/commit/4c555d5f2928d63a18654729ef657a99c7cb3462))
