@@ -1,3 +1,11 @@
+<a id="readme-top"></a>
+
+[![npm version][npm-shield]][npm-url]
+[![npm downloads][downloads-shield]][npm-url]
+[![CI][ci-shield]][ci-url]
+[![License][license-shield]][license-url]
+[![OpenCode V2][opencode-shield]][opencode-url]
+
 # opencode-apply-patch
 
 An [OpenCode V2](https://opencode.ai/docs/) plugin that registers an **`apply_patch`** tool — the Codex / DeepSeek Harness style `*** Begin Patch ... *** End Patch` file editor — for **every** model, including DeepSeek.
@@ -102,3 +110,13 @@ The patch format and Lark grammar follow OpenCode's built-in `patch` tool and De
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+[npm-shield]: https://img.shields.io/npm/v/opencode-apply-patch?style=for-the-badge
+[npm-url]: https://www.npmjs.com/package/opencode-apply-patch
+[downloads-shield]: https://img.shields.io/npm/dm/opencode-apply-patch?style=for-the-badge
+[ci-shield]: https://img.shields.io/github/actions/workflow/status/OniVe/opencode-apply-patch/ci.yml?branch=main&style=for-the-badge
+[ci-url]: https://github.com/OniVe/opencode-apply-patch/actions/workflows/ci.yml
+[license-shield]: https://img.shields.io/github/license/OniVe/opencode-apply-patch?style=for-the-badge
+[license-url]: https://github.com/OniVe/opencode-apply-patch/blob/main/LICENSE
+[opencode-shield]: https://img.shields.io/badge/OpenCode-V2-000000?style=for-the-badge
+[opencode-url]: https://opencode.ai/v2/docs/build/plugins
