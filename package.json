@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "opencode-apply-patch",
+  "version": "0.1.0",
+  "description": "OpenCode V2 plugin that adds a Codex/DSH-style apply_patch tool (*** Begin Patch) for DeepSeek and every other model.",
+  "type": "module",
+  "license": "MIT",
+  "author": "OniVe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OniVe/opencode-apply-patch.git"
+  },
+  "homepage": "https://github.com/OniVe/opencode-apply-patch#readme",
+  "bugs": {
+    "url": "https://github.com/OniVe/opencode-apply-patch/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-v2",
+    "apply-patch",
+    "apply_patch",
+    "patch",
+    "multi-file-edit",
+    "deepseek",
+    "codex",
+    "freeform"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/index.ts"
+  },
+  "files": [
+    "src/index.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test ./test/",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "pack:smoke": "bun tools/pack-smoke.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@commitlint/cli": "^21.2.3",
+    "@commitlint/config-conventional": "^21.2.3",
+    "@opencode/plugin": "^2.6.6",
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/git": "^11.0.1",
+    "@types/bun": "^1.4.0",
+    "@types/node": "^24.0.0",
+    "semantic-release": "^25.0.9",
+    "typescript": "^5.8.2"
+  }
+}
