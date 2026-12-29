@@ -803,6 +803,14 @@ function resolveTarget(cwd: string, target: string): string {
   return path.resolve(cwd, value)
 }
 
+function permissionResource(cwd: string, abs: string): string {
+  const resolved = path.resolve(abs)
+  const rel = path.relative(path.resolve(cwd), resolved)
+  const outside = rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
+  const value = outside ? resolved : rel
+  return value.split(path.sep).join("/")
+}
+
 function fileKey(abs: string): string {
   const normalized = path.normalize(abs)
   return process.platform === "win32" ? normalized.toLowerCase() : normalized
@@ -1006,8 +1014,9 @@ const plugin = {
             targets.push(item.abs)
             if (item.type === "update" && item.moveAbs) targets.push(item.moveAbs)
           }
-          const resources = [...new Set(targets)]
-          const filepath = resources.join(", ")
+          const uniqueTargets = [...new Set(targets)]
+          const resources = [...new Set(uniqueTargets.map((target) => permissionResource(cwd, target)))]
+          const filepath = uniqueTargets.join(", ")
           const diff = files.map((f) => `${f.patch}`).join("")
 
           const permission = ctx.permission as Plugin.Context["permission"] | undefined

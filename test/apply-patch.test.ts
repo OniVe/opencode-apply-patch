@@ -107,7 +107,7 @@ describe("file operations", () => {
     expect(file.patch).toStartWith("@@ -0,0 +1,3 @@")
     expect(env.asserts).toHaveLength(1)
     expect(env.asserts[0].action).toBe("edit")
-    expect(env.asserts[0].resources.some((r: string) => r.endsWith(path.join("a", "b", "hello.txt")))).toBe(true)
+    expect(env.asserts[0].resources).toEqual(["a/b/hello.txt"])
     expect(env.asserts[0].metadata.files).toHaveLength(1)
   })
 
@@ -169,6 +169,50 @@ describe("file operations", () => {
     expect(res.metadata.files[0].file.endsWith(path.join("sub", "new.txt"))).toBe(true)
     expect(res.content).toContain("M ")
     expect(res.content).toContain("new.txt")
+  })
+
+  test("update+move sends location-relative posix permission resources", async () => {
+    const env = await makeEnv()
+    await env.write("docs/planning/handoff-2026-12-29.md", "old\n")
+    const res = await env.run(`*** Begin Patch
+*** Update File: docs/planning/handoff-2026-12-29.md
+*** Move to: docs/planning/handoff-2026-12-29-final.md
+@@
+-old
++new
+*** End Patch`)
+    expect(await env.exists("docs/planning/handoff-2026-12-29.md")).toBe(false)
+    expect(await env.read("docs/planning/handoff-2026-12-29-final.md")).toBe("new\n")
+    expect(env.asserts).toHaveLength(1)
+    expect(env.asserts[0].resources).toEqual([
+      "docs/planning/handoff-2026-12-29.md",
+      "docs/planning/handoff-2026-12-29-final.md",
+    ])
+    expect(env.asserts[0].save).toEqual(env.asserts[0].resources)
+    expect(env.asserts[0].metadata.filepath).toContain(path.join(env.root, "docs", "planning", "handoff-2026-12-29.md"))
+    expect(env.asserts[0].metadata.filepath).toContain(
+      path.join(env.root, "docs", "planning", "handoff-2026-12-29-final.md"),
+    )
+    expect(res.metadata.files[0].file).toBe(path.join(env.root, "docs", "planning", "handoff-2026-12-29-final.md"))
+  })
+
+  test("file outside the session location keeps an absolute permission resource with forward slashes", async () => {
+    const env = await makeEnv()
+    const external = path.join(await newRoot(), "outside.txt")
+    await writeFile(external, "old\n", "utf8")
+    const res = await env.run(`*** Begin Patch
+*** Update File: ${external}
+@@
+-old
++new
+*** End Patch`)
+    expect(await readFile(external, "utf8")).toBe("new\n")
+    expect(env.asserts).toHaveLength(1)
+    const expected = external.split(path.sep).join("/")
+    expect(env.asserts[0].resources).toEqual([expected])
+    expect(env.asserts[0].save).toEqual([expected])
+    expect(env.asserts[0].metadata.filepath).toContain(external)
+    expect(res.metadata.files[0].file).toBe(external)
   })
 
   test("delete removes file and reports diff metadata", async () => {
