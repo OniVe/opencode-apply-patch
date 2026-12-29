@@ -1,3 +1,10 @@
+## [1.0.1](https://github.com/OniVe/opencode-apply-patch/compare/v1.0.0...v1.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* send location-relative paths in permission checks ([c6cfaea](https://github.com/OniVe/opencode-apply-patch/commit/c6cfaea19b89c27d0d161690a99e1a04e937fdc4))
+
 # 1.0.0 (2026-12-21)
 
 
